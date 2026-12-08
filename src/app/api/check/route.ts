@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { mode, market, onchain, onchainAvailable } = await fetchToken(address);
+    const { mode, market, onchain, onchainAvailable, authoritiesSource } = await fetchToken(address);
     const result = runVerdict({ market, onchain });
     const body = {
       address,
@@ -79,6 +79,7 @@ export async function GET(request: Request) {
       dataSource: {
         coingecko: mode, // "public" (no key) or "pro" (COINGECKO_API_KEY set)
         onchain: onchainAvailable ? "available" : "unavailable",
+        authorities: authoritiesSource, // "solana-rpc" when mint/freeze came from the chain
       },
       fetchedAt: new Date().toISOString(),
     };

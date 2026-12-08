@@ -30,7 +30,7 @@ interface CheckResponse {
   verdict: Verdict;
   summary: string;
   checks: Check[];
-  dataSource: { coingecko: string; onchain: string };
+  dataSource: { coingecko: string; onchain: string; authorities?: string };
   error?: string;
 }
 

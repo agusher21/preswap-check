@@ -56,14 +56,95 @@ test("CAUTION: thin-ish liquidity and a young pool", () => {
   assert.equal(mcap?.status, "warn");
 });
 
-test("AVOID: mint authority still active + freeze authority present", () => {
+test("AVOID: mint authority still active + freeze authority present (small token)", () => {
+  // Small, young and thin — NOT established on any bar (mcap $2M, liquidity
+  // $500K, pool 30 days), so active authorities are a fail, not a warn.
   const r = runVerdict({
-    market: market(),
-    onchain: onchain({ mintAuthorityActive: true, freezeAuthorityActive: true }),
+    market: market({ marketCapUsd: 2_000_000, fdvUsd: 2_000_000 }),
+    onchain: onchain({
+      liquidityUsd: 500_000,
+      poolAgeDays: 30,
+      mintAuthorityActive: true,
+      freezeAuthorityActive: true,
+    }),
   });
   assert.equal(r.verdict, "AVOID");
   assert.equal(r.checks.find((c) => c.id === "mint-authority")?.status, "fail");
   assert.equal(r.checks.find((c) => c.id === "freeze-authority")?.status, "fail");
+  assert.equal(r.checks.find((c) => c.id === "mint-authority")?.issuerControl, undefined);
+});
+
+test("SAFE: established token with active mint+freeze reads SAFE with issuer-control warns", () => {
+  // USDC-shaped fixture: $69B mcap, $298M liquidity, 221-day-old pools,
+  // both authorities active. Established on all three bars, so the
+  // authorities are disclosed warns (issuerControl), not fails.
+  const r = runVerdict({
+    market: market({ marketCapUsd: 69_000_000_000, fdvUsd: 69_000_000_000, change24hPct: 0.0 }),
+    onchain: onchain({
+      liquidityUsd: 298_000_000,
+      poolAgeDays: 221,
+      mintAuthorityActive: true,
+      freezeAuthorityActive: true,
+      top10HoldersShare: 0.2,
+    }),
+  });
+  assert.equal(r.verdict, "SAFE");
+  assert.equal(r.cappedByMissingData, false);
+  const mint = r.checks.find((c) => c.id === "mint-authority");
+  const freeze = r.checks.find((c) => c.id === "freeze-authority");
+  assert.equal(mint?.status, "warn");
+  assert.equal(mint?.issuerControl, true);
+  assert.equal(freeze?.status, "warn");
+  assert.equal(freeze?.issuerControl, true);
+  assert.match(r.summary, /issuer can still mint new tokens and freeze accounts/i);
+});
+
+test("CAUTION: established token with issuer-control warns plus a real warn", () => {
+  // Same established fixture, but the price crashed 40% in a day — a
+  // blocking warn, so issuer-control warns alone cannot keep it SAFE.
+  const r = runVerdict({
+    market: market({ marketCapUsd: 69_000_000_000, fdvUsd: 69_000_000_000, change24hPct: -40 }),
+    onchain: onchain({
+      liquidityUsd: 298_000_000,
+      poolAgeDays: 221,
+      mintAuthorityActive: true,
+      freezeAuthorityActive: true,
+      top10HoldersShare: 0.2,
+    }),
+  });
+  assert.equal(r.verdict, "CAUTION");
+  assert.equal(r.checks.find((c) => c.id === "price-24h")?.status, "warn");
+  assert.equal(r.checks.find((c) => c.id === "mint-authority")?.issuerControl, true);
+});
+
+test("boundary: exactly $1B / $1M / 90 days counts as established", () => {
+  const r = runVerdict({
+    market: market({ marketCapUsd: 1_000_000_000, fdvUsd: 1_000_000_000 }),
+    onchain: onchain({
+      liquidityUsd: 1_000_000,
+      poolAgeDays: 90,
+      mintAuthorityActive: true,
+      freezeAuthorityActive: true,
+      top10HoldersShare: 0.2,
+    }),
+  });
+  assert.equal(r.verdict, "SAFE");
+  assert.equal(r.checks.find((c) => c.id === "mint-authority")?.status, "warn");
+});
+
+test("boundary: just below one established bar is not established", () => {
+  const r = runVerdict({
+    market: market({ marketCapUsd: 999_999_999, fdvUsd: 999_999_999 }),
+    onchain: onchain({
+      liquidityUsd: 1_000_000,
+      poolAgeDays: 90,
+      mintAuthorityActive: true,
+      freezeAuthorityActive: true,
+      top10HoldersShare: 0.2,
+    }),
+  });
+  assert.equal(r.verdict, "AVOID");
+  assert.equal(r.checks.find((c) => c.id === "mint-authority")?.status, "fail");
 });
 
 test("AVOID: liquidity under $10,000", () => {
