@@ -29,6 +29,19 @@ Submission deadline: **15 Dec 2026, 23:59 UTC** (16 Dec 06:59 WIB). Winners 22 D
    and returns SAFE / CAUTION / AVOID. Every check is shown as its own row
    (pass / warning / failed / could not check) with a plain-language explanation.
 
+## Screenshots
+
+Stills from the demo video (real checks, live data, 8 Dec 2026):
+
+![USDC reads SAFE](public/screenshots/usdc-safe.png)
+*USDC — SAFE. $69.52B market cap, $297M pool liquidity, pool 7.4 months old. Issuer mint/freeze shown as warnings, not hidden.*
+
+![BONK reads SAFE](public/screenshots/bonk-safe.png)
+*BONK — SAFE. Mint and freeze both revoked, pool 3.9 years old.*
+
+![Unknown token reads CAUTION](public/screenshots/unknown-caution.png)
+*An address CoinGecko has never listed — CAUTION, "not listed", no guessing.*
+
 ## Verdict rules
 
 Thresholds live in `THRESHOLDS` in `src/lib/verdict.ts` and are documented there.
@@ -85,6 +98,19 @@ CoinGecko data is the core of the product — every number on screen comes from 
 - Solana network ID used for onchain queries: `solana`.
 - Data is attributed wherever shown ("Data by CoinGecko", linked) per the
   [CoinGecko attribution guide](https://docs.coingecko.com/reference/attribution).
+
+## How Solana is used
+
+- Every token checked is a Solana mint address; the app only accepts Solana
+  addresses and all onchain queries use Solana network ID `solana`.
+- Mint and freeze authority are read from the Solana chain itself via the
+  public RPC `getAccountInfo` on the mint account (free, no key) — CoinGecko
+  does not expose these fields, so the chain is the source of truth.
+- Pool liquidity and pool age come from CoinGecko's onchain endpoints on the
+  Solana network; pool age is the OLDEST pool, because the top pools are
+  polluted with brand-new spoof pools.
+- No wallet connection, no transaction, no signing — the app reads public
+  Solana data only.
 
 ## Setup
 
